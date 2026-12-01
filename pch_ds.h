@@ -1140,21 +1140,31 @@ static size_t pch_hash_bytes_fast(const void *data, size_t length)
         hash = (hash ^ *bytes++) * PCH_FNV_PRIME;
 
     /* Bucket selection masks the low bits; mix in the high bits first. */
-#if defined(UINT64_MAX) && SIZE_MAX == UINT64_MAX
-    /* MurmurHash3 fmix64. */
-    hash ^= hash >> 33;
-    hash *= UINT64_C(0xff51afd7ed558ccd);
-    hash ^= hash >> 33;
-    hash *= UINT64_C(0xc4ceb9fe1a85ec53);
-    hash ^= hash >> 33;
-#elif SIZE_MAX == UINT32_MAX
-    /* MurmurHash3 fmix32. */
-    hash ^= hash >> 16;
-    hash *= UINT32_C(0x85ebca6b);
-    hash ^= hash >> 13;
-    hash *= UINT32_C(0xc2b2ae35);
-    hash ^= hash >> 16;
+#ifdef UINT64_MAX
+    if (sizeof(hash) * CHAR_BIT == 64)
+    {
+        /* MurmurHash3 fmix64, with constants built without C99 ULL literals. */
+        uint64_t wide = hash;
+        wide ^= wide >> 33;
+        wide *= ((uint64_t)0xff51afd7UL << 32) | 0xed558ccdUL;
+        wide ^= wide >> 33;
+        wide *= ((uint64_t)0xc4ceb9feUL << 32) | 0x1a85ec53UL;
+        wide ^= wide >> 33;
+        hash = (size_t)wide;
+    }
+    else
 #endif
+    if (sizeof(hash) * CHAR_BIT == 32)
+    {
+        /* MurmurHash3 fmix32. */
+        uint32_t narrow = (uint32_t)hash;
+        narrow ^= narrow >> 16;
+        narrow *= 0x85ebca6bUL;
+        narrow ^= narrow >> 13;
+        narrow *= 0xc2b2ae35UL;
+        narrow ^= narrow >> 16;
+        hash = (size_t)narrow;
+    }
     return hash ? hash : 1;
 }
 
