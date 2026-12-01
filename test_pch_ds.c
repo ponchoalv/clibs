@@ -97,6 +97,25 @@ int main(void)
         assert(distinct > 768);
     }
 
+    /* Strings with a shared prefix should not cluster in a single bucket. */
+    {
+        unsigned char used[4096] = {0};
+        unsigned i, distinct = 0;
+        char key[9];
+        for (i = 0; i < 1024; ++i)
+        {
+            size_t bucket;
+            snprintf(key, sizeof(key), "item%04u", i);
+            bucket = pch_hash_string_fast(key) & 4095;
+            if (!used[bucket])
+            {
+                used[bucket] = 1;
+                ++distinct;
+            }
+        }
+        assert(distinct > 768);
+    }
+
     /* Fresh maps must work with memory that was not already zeroed. */
     bhinit(map, NULL);
     while ((pch_hash_bytes_fast(&first, sizeof(first)) & 7) !=

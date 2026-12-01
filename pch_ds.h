@@ -1122,7 +1122,7 @@ size_t pch_update_ring_tail(void *da)
 
 /* Map Stuff starts here */
 
-static size_t pch_hash_bytes_raw(const void *data, size_t length)
+static size_t pch_hash_bytes_fast(const void *data, size_t length)
 {
     const unsigned char *bytes = data;
     size_t hash = PCH_FNV_OFFSET;
@@ -1138,13 +1138,6 @@ static size_t pch_hash_bytes_raw(const void *data, size_t length)
 
     while (length--)
         hash = (hash ^ *bytes++) * PCH_FNV_PRIME;
-
-    return hash;
-}
-
-static size_t pch_hash_bytes_fast(const void *data, size_t length)
-{
-    size_t hash = pch_hash_bytes_raw(data, length);
 
     /* Bucket selection masks the low bits; mix in the high bits first. */
 #if defined(UINT64_MAX) && SIZE_MAX == UINT64_MAX
@@ -1167,8 +1160,7 @@ static size_t pch_hash_bytes_fast(const void *data, size_t length)
 
 static size_t pch_hash_string_fast(const char *text)
 {
-    size_t hash = pch_hash_bytes_raw(text, strlen(text));
-    return hash ? hash : 1;
+    return pch_hash_bytes_fast(text, strlen(text));
 }
 
 static int pch_is_key_equal(void *da, const void *key, size_t item_size, size_t keysize, int mode, int index)
