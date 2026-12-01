@@ -80,8 +80,28 @@ int main(void)
         arrfree(copy);
     }
 
+    /* High key bits must affect the bucket selected by a low-bit mask. */
+    {
+        unsigned char used[4096] = {0};
+        size_t i, distinct = 0;
+        for (i = 0; i < 1024; ++i)
+        {
+            size_t key = i << (sizeof(i) * CHAR_BIT - 10);
+            size_t bucket = pch_hash_bytes_fast(&key, sizeof(key)) & 4095;
+            if (!used[bucket])
+            {
+                used[bucket] = 1;
+                ++distinct;
+            }
+        }
+        assert(distinct > 768);
+    }
+
     /* Fresh maps must work with memory that was not already zeroed. */
     bhinit(map, NULL);
+    while ((pch_hash_bytes_fast(&first, sizeof(first)) & 7) !=
+           (pch_hash_bytes_fast(&second, sizeof(second)) & 7))
+        ++second;
     bhput(map, first, 10);
     bhput(map, second, 20);
     assert(mlen(map) == 2);

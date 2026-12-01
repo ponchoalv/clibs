@@ -293,6 +293,7 @@ later (5)
 #include <ctype.h>
 #include <limits.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 
 #ifndef PCH_NO_SHORT_NAMES
@@ -724,6 +725,8 @@ For example:
 
 /* Start Map Stuff */
 
+/* Binary keys are hashed and compared bytewise, including padding.
+ * Use a fully initialized, padding-free key of the declared map key type. */
 #define pch_bhinit(da, arena) (pch_mres((da), (PCH_MAP_INIT_CAP), (PCH_MAP_BINARY_MODE), (arena)))
 
 #define pch_shinit(da, arena) (pch_mres((da), (PCH_MAP_INIT_CAP), (PCH_MAP_STRING_MODE), (arena)))
@@ -1119,7 +1122,7 @@ size_t pch_update_ring_tail(void *da)
 
 /* Map Stuff starts here */
 
-static size_t pch_hash_bytes_fast(const void *data, size_t length)
+static size_t pch_hash_bytes_raw(const void *data, size_t length)
 {
     const unsigned char *bytes = data;
     size_t hash = PCH_FNV_OFFSET;
@@ -1136,12 +1139,36 @@ static size_t pch_hash_bytes_fast(const void *data, size_t length)
     while (length--)
         hash = (hash ^ *bytes++) * PCH_FNV_PRIME;
 
+    return hash;
+}
+
+static size_t pch_hash_bytes_fast(const void *data, size_t length)
+{
+    size_t hash = pch_hash_bytes_raw(data, length);
+
+    /* Bucket selection masks the low bits; mix in the high bits first. */
+#if defined(UINT64_MAX) && SIZE_MAX == UINT64_MAX
+    /* MurmurHash3 fmix64. */
+    hash ^= hash >> 33;
+    hash *= UINT64_C(0xff51afd7ed558ccd);
+    hash ^= hash >> 33;
+    hash *= UINT64_C(0xc4ceb9fe1a85ec53);
+    hash ^= hash >> 33;
+#elif SIZE_MAX == UINT32_MAX
+    /* MurmurHash3 fmix32. */
+    hash ^= hash >> 16;
+    hash *= UINT32_C(0x85ebca6b);
+    hash ^= hash >> 13;
+    hash *= UINT32_C(0xc2b2ae35);
+    hash ^= hash >> 16;
+#endif
     return hash ? hash : 1;
 }
 
 static size_t pch_hash_string_fast(const char *text)
 {
-    return pch_hash_bytes_fast(text, strlen(text));
+    size_t hash = pch_hash_bytes_raw(text, strlen(text));
+    return hash ? hash : 1;
 }
 
 static int pch_is_key_equal(void *da, const void *key, size_t item_size, size_t keysize, int mode, int index)
