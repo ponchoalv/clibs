@@ -539,7 +539,7 @@ typedef struct
 
 /* Append several items to a dynamic array */
 #define pch_arrpushn(da, new_items, new_items_count)                                                                   \
-    (pch_arrmres((da), pch_arr_count(da) + (new_items_count)),                                                         \
+    (pch_arrmres((da), pch_arr_count(da) + (new_items_count), pch_arr_arena(da)),                                      \
      memcpy((da) + pch_arr_count(da), (new_items), (new_items_count) * sizeof(*(da))),                                 \
      (PCH_DS_HDR(da)->count += (new_items_count)))
 
